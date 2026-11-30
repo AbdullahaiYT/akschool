@@ -1,0 +1,1757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AK Academy — School Management Portal</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background:
+        radial-gradient(circle at 10% 10%, rgba(56, 189, 248, 0.18), transparent 38%),
+        radial-gradient(circle at 90% 15%, rgba(99, 102, 241, 0.16), transparent 40%),
+        radial-gradient(circle at 50% 95%, rgba(16, 185, 129, 0.12), transparent 42%),
+        linear-gradient(180deg, #f1f5f9 0%, #e8f0fa 50%, #f8fafc 100%);
+      min-height: 100vh;
+      color: #0f172a;
+    }
+
+    .glass-card {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1.5px solid rgba(148, 163, 184, 0.35);
+      box-shadow: 0 8px 28px -8px rgba(15, 23, 42, 0.08);
+    }
+
+    .glass-header {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1.5px solid rgba(148, 163, 184, 0.3);
+    }
+
+    /* High-contrast toggle switch */
+    .switch-track {
+      position: relative;
+      width: 52px;
+      height: 28px;
+      border-radius: 9999px;
+      transition: background-color 0.2s ease;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .switch-thumb {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      background: #ffffff;
+      box-shadow: 0 2px 5px rgba(15, 23, 42, 0.25);
+      transition: transform 0.2s ease;
+    }
+    .switch-on .switch-thumb {
+      transform: translateX(24px);
+    }
+
+    .toast-enter {
+      animation: toastSlide 0.25s ease-out forwards;
+    }
+    @keyframes toastSlide {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-indigo-100 selection:text-indigo-900">
+  <div id="app" class="min-h-screen flex flex-col"></div>
+
+  <!-- Toast Container -->
+  <div id="toast-root" class="fixed bottom-5 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Modal Container -->
+  <div id="modal-root" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'ak_academy_portal_v2';
+
+      const DEFAULT_STATE = {
+        activePanel: 'home', // 'home' | 'principal' | 'teacher' | 'parents' | 'student'
+        teacherTab: 'teacher-attendance', // 'teacher-attendance' | 'student-attendance' | 'fees-reminder' | 'homework' | 'fees-submit'
+        parentNotifTab: 'all', // 'all' | 'fees' | 'attendance' | 'work'
+        studentTab: 'dashboard', // 'dashboard' | 'work'
+        selectedTeacherId: 't-1',
+        selectedTeacherClass: 'Class 8-A',
+        selectedParentStudentId: 'all',
+        selectedStudentId: 'st-1',
+        holidays: [
+          {
+            id: 'hol-1',
+            title: 'Winter Break Notice',
+            date: '2026-12-25',
+            message: 'School will remain closed on 25 Dec for Christmas Holiday. Regular classes resume next day.',
+            createdAt: 'Today, 09:00 AM'
+          }
+        ],
+        teachers: [
+          { id: 't-1', name: 'Rajesh Kumar', qualification: 'M.Sc., B.Ed. (Maths)', assignedClass: 'Class 8-A', attendance: 'Not Marked', reason: '', substituteTeacherId: '' },
+          { id: 't-2', name: 'Sunita Verma', qualification: 'M.A., B.Ed. (English)', assignedClass: 'Class 7-A', attendance: 'Absent', reason: 'Medical leave (fever)', substituteTeacherId: '' },
+          { id: 't-3', name: 'Mohd. Arif', qualification: 'M.Sc., B.Ed. (Science)', assignedClass: 'Class 6-A', attendance: 'Present', reason: '', substituteTeacherId: '' },
+          { id: 't-4', name: 'Pooja Sharma', qualification: 'B.A., D.El.Ed. (Hindi)', assignedClass: '', attendance: 'Present', reason: '', substituteTeacherId: '' },
+          { id: 't-5', name: 'Deepak Gupta', qualification: 'M.Com., B.Ed. (SST)', assignedClass: '', attendance: 'Present', reason: '', substituteTeacherId: '' }
+        ],
+        students: [
+          { id: 'st-1', name: 'Aarav Sharma', className: 'Class 8-A', roll: '01', attendance: 'Present', absentReason: '', feeAmount: 1500, feeMonth: 'November 2026', feeSubmitted: true },
+          { id: 'st-2', name: 'Zoya Khan', className: 'Class 8-A', roll: '02', attendance: 'Absent', absentReason: 'Absent in morning roll call', feeAmount: 1500, feeMonth: 'November 2026', feeSubmitted: false },
+          { id: 'st-3', name: 'Kabir Verma', className: 'Class 8-A', roll: '03', attendance: 'Present', absentReason: '', feeAmount: 1500, feeMonth: 'November 2026', feeSubmitted: false },
+          { id: 'st-4', name: 'Ananya Gupta', className: 'Class 8-A', roll: '04', attendance: 'Present', absentReason: '', feeAmount: 1500, feeMonth: 'November 2026', feeSubmitted: true },
+          { id: 'st-5', name: 'Rohan Yadav', className: 'Class 7-A', roll: '01', attendance: 'Present', absentReason: '', feeAmount: 1400, feeMonth: 'November 2026', feeSubmitted: false },
+          { id: 'st-6', name: 'Fatima Ali', className: 'Class 7-A', roll: '02', attendance: 'Present', absentReason: '', feeAmount: 1400, feeMonth: 'November 2026', feeSubmitted: true },
+          { id: 'st-7', name: 'Vihaan Singh', className: 'Class 7-A', roll: '03', attendance: 'Absent', absentReason: 'Fever (informed by class monitor)', feeAmount: 1400, feeMonth: 'November 2026', feeSubmitted: false },
+          { id: 'st-8', name: 'Meera Joshi', className: 'Class 6-A', roll: '01', attendance: 'Present', absentReason: '', feeAmount: 1300, feeMonth: 'November 2026', feeSubmitted: true },
+          { id: 'st-9', name: 'Arjun Patel', className: 'Class 6-A', roll: '02', attendance: 'Present', absentReason: '', feeAmount: 1300, feeMonth: 'November 2026', feeSubmitted: false }
+        ],
+        homeworks: [
+          {
+            id: 'hw-1',
+            className: 'Class 8-A',
+            subject: 'Mathematics',
+            text: 'Complete Exercise 9.2 Questions 1 to 8 in your fair notebook. Revise algebraic identities for tomorrow test.',
+            createdAt: 'Today, 11:30 AM',
+            completedBy: []
+          },
+          {
+            id: 'hw-2',
+            className: 'Class 7-A',
+            subject: 'Science',
+            text: 'Read Chapter 6 (Physical and Chemical Changes) and write 5 examples of each in your notebook.',
+            createdAt: 'Today, 12:15 PM',
+            completedBy: []
+          }
+        ],
+        parentNotifications: [
+          {
+            id: 'pn-1',
+            category: 'attendance',
+            studentId: 'st-2',
+            studentName: 'Zoya Khan',
+            className: 'Class 8-A',
+            title: 'Student Marked Absent (A)',
+            message: 'Zoya Khan was marked Absent today.',
+            reason: 'Absent in morning roll call',
+            channel: 'Web / App',
+            createdAt: 'Today, 09:20 AM'
+          },
+          {
+            id: 'pn-2',
+            category: 'fees',
+            studentId: 'st-3',
+            studentName: 'Kabir Verma',
+            className: 'Class 8-A',
+            title: 'Fees Reminder',
+            message: 'Monthly fee of Rs. 1,500 (November 2026) is pending.',
+            addonText: 'Please submit before 5th to avoid late fee.',
+            channel: 'Web / App',
+            createdAt: 'Today, 10:05 AM'
+          },
+          {
+            id: 'pn-3',
+            category: 'work',
+            studentId: 'all-class',
+            studentName: 'Class 8-A',
+            className: 'Class 8-A',
+            title: 'New Home Work (Mathematics)',
+            message: 'Complete Exercise 9.2 Questions 1 to 8 in your fair notebook. Revise algebraic identities for tomorrow test.',
+            channel: 'Web / App',
+            createdAt: 'Today, 11:30 AM'
+          }
+        ]
+      };
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+          const parsed = JSON.parse(raw);
+          return Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), parsed);
+        } catch (e) {
+          return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        }
+      }
+
+      let state = loadState();
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // Ignore storage errors in restricted environments
+        }
+      }
+
+      function nowLabel() {
+        const d = new Date();
+        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(message, tone) {
+        const root = document.getElementById('toast-root');
+        if (!root) return;
+        const colors = {
+          success: 'bg-emerald-700 text-white border-emerald-500',
+          info: 'bg-indigo-700 text-white border-indigo-500',
+          warning: 'bg-amber-600 text-white border-amber-400',
+          danger: 'bg-rose-700 text-white border-rose-500'
+        };
+        const cls = colors[tone || 'info'] || colors.info;
+        const el = document.createElement('div');
+        el.className = 'toast-enter pointer-events-auto rounded-xl border px-4 py-3 text-sm font-semibold shadow-xl flex items-center justify-between gap-3 ' + cls;
+        el.innerHTML = '<span>' + escapeHtml(message) + '</span>';
+        root.appendChild(el);
+        setTimeout(function () {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.25s ease';
+          setTimeout(function () { el.remove(); }, 250);
+        }, 3400);
+      }
+
+      function getClasses() {
+        const set = new Set(state.students.map(function (s) { return s.className; }));
+        return Array.from(set);
+      }
+
+      function getTeacherById(id) {
+        return state.teachers.find(function (t) { return t.id === id; }) || state.teachers[0];
+      }
+
+      function getAccessibleClassesForTeacher(teacher) {
+        if (!teacher) return [];
+        const result = [];
+        if (teacher.assignedClass && teacher.attendance !== 'Absent') {
+          result.push({ className: teacher.assignedClass, isSubstitute: false, coveringFor: '' });
+        }
+        state.teachers.forEach(function (other) {
+          if (other.id !== teacher.id && other.attendance === 'Absent' && other.assignedClass && other.substituteTeacherId === teacher.id) {
+            if (!result.some(function (r) { return r.className === other.assignedClass; })) {
+              result.push({ className: other.assignedClass, isSubstitute: true, coveringFor: other.name });
+            }
+          }
+        });
+        return result;
+      }
+
+      function syncSelectedTeacherClass(teacher) {
+        const accessible = getAccessibleClassesForTeacher(teacher);
+        if (accessible.length > 0) {
+          const valid = accessible.some(function (c) { return c.className === state.selectedTeacherClass; });
+          if (!valid) {
+            state.selectedTeacherClass = accessible[0].className;
+          }
+        }
+      }
+
+      function getParentNotificationsForFilter() {
+        const sid = state.selectedParentStudentId;
+        const cat = state.parentNotifTab;
+        const selectedStudent = state.students.find(function (s) { return s.id === sid; });
+        return state.parentNotifications.filter(function (n) {
+          const catMatch = cat === 'all' || n.category === cat;
+          if (!catMatch) return false;
+          if (sid === 'all') return true;
+          if (n.studentId === sid) return true;
+          if (n.studentId === 'all-class' && selectedStudent && n.className === selectedStudent.className) return true;
+          return false;
+        });
+      }
+
+      function renderHeader() {
+        const panels = [
+          { id: 'home', label: 'All Panels', icon: 'layout-grid', color: 'slate' },
+          { id: 'principal', label: 'Principal', icon: 'shield-check', color: 'indigo' },
+          { id: 'teacher', label: 'Teacher', icon: 'book-open-check', color: 'emerald' },
+          { id: 'parents', label: 'Parents', icon: 'bell-ring', color: 'amber', badge: state.parentNotifications.length },
+          { id: 'student', label: 'Student', icon: 'graduation-cap', color: 'sky' }
+        ];
+
+        return `
+          <header class="glass-header sticky top-0 z-30">
+            <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <button data-action="nav-panel" data-panel="home" class="flex items-center gap-2.5 text-left group">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-sky-600 text-white flex items-center justify-center shadow-md font-extrabold text-lg">
+                  AK
+                </div>
+                <div>
+                  <div class="font-extrabold text-slate-900 leading-tight text-base sm:text-lg">AK Academy</div>
+                  <div class="text-xs font-medium text-slate-600">School Management Portal</div>
+                </div>
+              </button>
+
+              <nav class="flex items-center gap-1.5 overflow-x-auto max-w-full py-0.5" aria-label="Panel Switcher">
+                ${panels.map(function (p) {
+                  const active = state.activePanel === p.id;
+                  const activeMap = {
+                    slate: 'bg-slate-900 text-white shadow-sm',
+                    indigo: 'bg-indigo-700 text-white shadow-sm',
+                    emerald: 'bg-emerald-700 text-white shadow-sm',
+                    amber: 'bg-amber-600 text-white shadow-sm',
+                    sky: 'bg-sky-700 text-white shadow-sm'
+                  };
+                  const cls = active
+                    ? activeMap[p.color]
+                    : 'bg-white/80 text-slate-700 hover:bg-slate-100 border border-slate-200';
+                  return `
+                    <button data-action="nav-panel" data-panel="${p.id}"
+                      class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap transition ${cls}">
+                      <i data-lucide="${p.icon}" class="w-4 h-4"></i>
+                      <span>${p.label}</span>
+                      ${p.badge ? `<span class="ml-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full ${active ? 'bg-white/25 text-white' : 'bg-amber-100 text-amber-800'}">${p.badge}</span>` : ''}
+                    </button>
+                  `;
+                }).join('')}
+              </nav>
+
+              <button data-action="reset-demo" title="Reset demo data"
+                class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-white/80 hover:bg-rose-50 hover:text-rose-700 border border-slate-200 flex items-center gap-1.5 transition">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">Reset</span>
+              </button>
+            </div>
+          </header>
+        `;
+      }
+
+      function renderHolidayBanner() {
+        if (!state.holidays.length) return '';
+        const latest = state.holidays[0];
+        return `
+          <div class="glass-card rounded-2xl p-4 border-l-4 border-l-indigo-600 bg-indigo-50/80 flex flex-wrap items-start justify-between gap-3">
+            <div class="flex items-start gap-3">
+              <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center flex-shrink-0">
+                <i data-lucide="megaphone" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-xs font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-indigo-700 text-white">Holiday Notice</span>
+                  <span class="font-bold text-slate-900">${escapeHtml(latest.title)}</span>
+                  ${latest.date ? `<span class="text-xs font-semibold text-indigo-800">(${escapeHtml(latest.date)})</span>` : ''}
+                </div>
+                <p class="text-sm text-slate-700 mt-1">${escapeHtml(latest.message)}</p>
+              </div>
+            </div>
+            <span class="text-xs font-medium text-slate-500">${escapeHtml(latest.createdAt)}</span>
+          </div>
+        `;
+      }
+
+      function renderHome() {
+        const totalTeachers = state.teachers.length;
+        const presentTeachers = state.teachers.filter(function (t) { return t.attendance === 'Present'; }).length;
+        const totalStudents = state.students.length;
+        const presentStudents = state.students.filter(function (s) { return s.attendance === 'Present'; }).length;
+
+        return `
+          <main class="max-w-6xl mx-auto w-full px-4 py-6 sm:py-8 space-y-6 flex-1">
+            <div class="glass-card rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+              <div>
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-100 text-indigo-800 text-xs font-bold mb-3">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                  4-Panel Live Connected System
+                </div>
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">AK Academy Portal</h1>
+                <p class="text-sm sm:text-base text-slate-600 mt-1.5 max-w-2xl">
+                  Select a panel below. Every update (Self Teacher Attendance, Substitute Appointment, Holiday Notice, Student Attendance, Fees Reminder, Home Work, Fees Submit) syncs live across all panels.
+                </p>
+              </div>
+              <div class="flex gap-3 flex-shrink-0">
+                <div class="bg-white/90 border border-slate-200 rounded-2xl px-4 py-3 text-center min-w-[100px]">
+                  <div class="text-xs font-semibold text-slate-500">Teachers</div>
+                  <div class="text-xl font-extrabold text-indigo-700">${presentTeachers}/${totalTeachers}</div>
+                </div>
+                <div class="bg-white/90 border border-slate-200 rounded-2xl px-4 py-3 text-center min-w-[100px]">
+                  <div class="text-xs font-semibold text-slate-500">Students</div>
+                  <div class="text-xl font-extrabold text-emerald-700">${presentStudents}/${totalStudents}</div>
+                </div>
+              </div>
+            </div>
+
+            ${renderHolidayBanner()}
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+              <!-- Principal Panel Card -->
+              <button data-action="nav-panel" data-panel="principal"
+                class="glass-card rounded-3xl p-6 text-left hover:border-indigo-400 hover:shadow-xl transition group flex flex-col justify-between gap-4">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="w-13 h-13 p-3 rounded-2xl bg-indigo-600 text-white shadow-md">
+                    <i data-lucide="shield-check" class="w-7 h-7"></i>
+                  </div>
+                  <span class="px-3 py-1 rounded-full bg-indigo-100 text-indigo-800 text-xs font-bold">Panel 1</span>
+                </div>
+                <div>
+                  <h2 class="text-xl font-extrabold text-slate-900 group-hover:text-indigo-700 transition">Principal Panel</h2>
+                  <ul class="mt-2.5 space-y-1.5 text-sm text-slate-700">
+                    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-indigo-600"></span>Notify to All (Holiday)</li>
+                    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-indigo-600"></span>1. Teacher Section: Attendance, Absent Reason &amp; Substitute Edit</li>
+                    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-indigo-600"></span>2. Student Section: Total Student &amp; Total Class (Present)</li>
+                  </ul>
+                </div>
+                <div class="text-sm font-bold text-indigo-700 flex items-center gap-1.5">
+                  Open Principal Panel <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </div>
+              </button>
+
+              <!-- Teacher Panel Card -->
+              <button data-action="nav-panel" data-panel="teacher"
+                class="glass-card rounded-3xl p-6 text-left hover:border-emerald-400 hover:shadow-xl transition group flex flex-col justify-between gap-4">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="w-13 h-13 p-3 rounded-2xl bg-emerald-600 text-white shadow-md">
+                    <i data-lucide="book-open-check" class="w-7 h-7"></i>
+                  </div>
+                  <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">Panel 2</span>
+                </div>
+                <div>
+                  <h2 class="text-xl font-extrabold text-slate-900 group-hover:text-emerald-700 transition">Teacher Panel</h2>
+                  <ul class="mt-2.5 space-y-1.5 text-sm text-slate-700">
+                    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>1. Self Teacher Attendance (Present / Absent with Reason)</li>
+                    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>2. Student Attendance (Unlocks after self attendance)</li>
+                    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>3. Fees Reminder (Web/App + Add-on Text)</li>
+                    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>4. Home Work (Only Text) &amp; 5. Fees Submit (Edit/Toggle)</li>
+                  </ul>
+                </div>
+                <div class="text-sm font-bold text-emerald-700 flex items-center gap-1.5">
+                  Open Teacher Panel <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </div>
+              </button>
+
+              <!-- Parents Panel Card -->
+              <button data-action="nav-panel" data-panel="parents"
+                class="glass-card rounded-3xl p-6 text-left hover:border-amber-400 hover:shadow-xl transition group flex flex-col justify-between gap-4">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="w-13 h-13 p-3 rounded-2xl bg-amber-600 text-white shadow-md">
+                    <i data-lucide="bell-ring" class="w-7 h-7"></i>
+                  </div>
+                  <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">Panel 3 &middot; ${state.parentNotifications.length} Alerts</span>
+                </div>
+                <div>
+                  <h2 class="text-xl font-extrabold text-slate-900 group-hover:text-amber-700 transition">Parents Panel</h2>
+                  <ul class="mt-2.5 space-y-1.5 text-sm text-slate-700">
+                    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span>1. Notification Section &rarr; Fees</li>
+                    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span>Attendance &rarr; Reason</li>
+                    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span>Work (Home Work updates)</li>
+                  </ul>
+                </div>
+                <div class="text-sm font-bold text-amber-700 flex items-center gap-1.5">
+                  Open Parents Panel <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </div>
+              </button>
+
+              <!-- Student Panel Card -->
+              <button data-action="nav-panel" data-panel="student"
+                class="glass-card rounded-3xl p-6 text-left hover:border-sky-400 hover:shadow-xl transition group flex flex-col justify-between gap-4">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="w-13 h-13 p-3 rounded-2xl bg-sky-600 text-white shadow-md">
+                    <i data-lucide="graduation-cap" class="w-7 h-7"></i>
+                  </div>
+                  <span class="px-3 py-1 rounded-full bg-sky-100 text-sky-800 text-xs font-bold">Panel 4</span>
+                </div>
+                <div>
+                  <h2 class="text-xl font-extrabold text-slate-900 group-hover:text-sky-700 transition">Student Panel</h2>
+                  <ul class="mt-2.5 space-y-1.5 text-sm text-slate-700">
+                    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-sky-600"></span>1. Dashboard (Attendance, Fees, Holiday Notices)</li>
+                    <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-sky-600"></span>2. Work Section (Text Home Work &amp; Completion)</li>
+                  </ul>
+                </div>
+                <div class="text-sm font-bold text-sky-700 flex items-center gap-1.5">
+                  Open Student Panel <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </div>
+              </button>
+            </div>
+          </main>
+        `;
+      }
+
+      function renderPrincipalPanel() {
+        const totalStudents = state.students.length;
+        const presentStudents = state.students.filter(function (s) { return s.attendance === 'Present'; }).length;
+        const absentStudents = totalStudents - presentStudents;
+        const attendancePct = totalStudents ? Math.round((presentStudents / totalStudents) * 100) : 0;
+
+        const classes = getClasses();
+        const classBreakdown = classes.map(function (cls) {
+          const list = state.students.filter(function (s) { return s.className === cls; });
+          const pres = list.filter(function (s) { return s.attendance === 'Present'; }).length;
+          return { className: cls, total: list.length, present: pres, pct: list.length ? Math.round((pres / list.length) * 100) : 0 };
+        });
+
+        const presentTeachers = state.teachers.filter(function (t) { return t.attendance === 'Present'; }).length;
+
+        return `
+          <main class="max-w-6xl mx-auto w-full px-4 py-6 space-y-6 flex-1">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-indigo-700">Principal Panel</span>
+                <h1 class="text-2xl font-extrabold text-slate-900">School Overview &amp; Holiday Broadcast</h1>
+              </div>
+              <button data-action="open-add-teacher-modal"
+                class="px-4 py-2.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-sm font-semibold flex items-center gap-2 shadow-sm transition">
+                <i data-lucide="user-plus" class="w-4 h-4"></i> Add Teacher
+              </button>
+            </div>
+
+            <!-- Notify to All (Holiday) -->
+            <section class="glass-card rounded-3xl p-5 sm:p-6">
+              <div class="flex items-center gap-2.5 mb-4">
+                <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
+                  <i data-lucide="megaphone" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h2 class="text-lg font-extrabold text-slate-900">Notify to All (Holiday)</h2>
+                  <p class="text-xs text-slate-600">Broadcasts immediately to Teacher, Parents, and Student panels</p>
+                </div>
+              </div>
+
+              <form id="holiday-form" class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <input name="title" type="text" required placeholder="Holiday Title (e.g., Rain Holiday)"
+                  class="sm:col-span-4 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <input name="date" type="date"
+                  class="sm:col-span-3 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <input name="message" type="text" required placeholder="Notice message for all..."
+                  class="sm:col-span-5 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <div class="sm:col-span-12 flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <div class="flex flex-wrap gap-1.5">
+                    <button type="button" data-action="fill-holiday-preset" data-title="Tomorrow Holiday" data-msg="School will remain closed tomorrow due to administrative holiday."
+                      class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-semibold transition">
+                      + Tomorrow Holiday
+                    </button>
+                    <button type="button" data-action="fill-holiday-preset" data-title="Festival Holiday" data-msg="Wishing everyone a happy festival! School will remain closed."
+                      class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-semibold transition">
+                      + Festival Holiday
+                    </button>
+                  </div>
+                  <button type="submit"
+                    class="px-5 py-2.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-sm font-bold flex items-center gap-2 shadow-sm transition">
+                    <i data-lucide="send" class="w-4 h-4"></i> Notify to All
+                  </button>
+                </div>
+              </form>
+
+              ${state.holidays.length ? `
+                <div class="mt-4 pt-4 border-t border-slate-200 space-y-2">
+                  <div class="text-xs font-bold uppercase tracking-wide text-slate-500">Active Holiday Notices (${state.holidays.length})</div>
+                  ${state.holidays.map(function (h) {
+                    return `
+                      <div class="flex items-start justify-between gap-3 bg-indigo-50/70 border border-indigo-200/80 rounded-xl p-3">
+                        <div>
+                          <div class="font-bold text-sm text-slate-900">${escapeHtml(h.title)} ${h.date ? `<span class="text-xs font-semibold text-indigo-700">(${escapeHtml(h.date)})</span>` : ''}</div>
+                          <div class="text-xs sm:text-sm text-slate-700 mt-0.5">${escapeHtml(h.message)}</div>
+                        </div>
+                        <button data-action="delete-holiday" data-id="${h.id}" class="text-xs font-semibold text-rose-700 hover:underline flex-shrink-0">Remove</button>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : ''}
+            </section>
+
+            <!-- 1. Teacher Section -->
+            <section class="glass-card rounded-3xl p-5 sm:p-6">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                  <h2 class="text-lg font-extrabold text-slate-900">1. Teacher Section (Info)</h2>
+                  <p class="text-xs text-slate-600">Live Teacher Attendance, Absent Reason &amp; Substitute Class Appointment (Edit)</p>
+                </div>
+                <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
+                  Present: ${presentTeachers} / ${state.teachers.length}
+                </span>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-500">
+                      <th class="py-3 pr-4">Name &amp; Class</th>
+                      <th class="py-3 pr-4">Qualification</th>
+                      <th class="py-3 pr-4">Attendance (T) &amp; Reason</th>
+                      <th class="py-3 text-right">Edit / Appoint</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-200/70 text-sm">
+                    ${state.teachers.map(function (t) {
+                      const isPresent = t.attendance === 'Present';
+                      const isAbsent = t.attendance === 'Absent';
+                      const subTeacher = t.substituteTeacherId ? state.teachers.find(function (x) { return x.id === t.substituteTeacherId; }) : null;
+
+                      let badgeHtml = '';
+                      if (isPresent) {
+                        badgeHtml = '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800"><span class="w-2 h-2 rounded-full bg-emerald-600"></span>Present (P)</span>';
+                      } else if (isAbsent) {
+                        badgeHtml = '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800"><span class="w-2 h-2 rounded-full bg-rose-600"></span>Absent (A)</span>';
+                      } else {
+                        badgeHtml = '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800"><span class="w-2 h-2 rounded-full bg-amber-600"></span>Not Marked</span>';
+                      }
+
+                      return `
+                        <tr class="hover:bg-white/60 align-top">
+                          <td class="py-3.5 pr-4">
+                            <div class="font-bold text-slate-900">${escapeHtml(t.name)}</div>
+                            ${t.assignedClass
+                              ? `<span class="inline-block mt-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-800 text-[11px] font-bold">${escapeHtml(t.assignedClass)}</span>`
+                              : `<span class="inline-block mt-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-semibold">Reserve / Subject Teacher</span>`}
+                          </td>
+                          <td class="py-3.5 pr-4 text-slate-700 font-medium">${escapeHtml(t.qualification)}</td>
+                          <td class="py-3.5 pr-4">
+                            <div class="flex flex-wrap items-center gap-2">
+                              ${badgeHtml}
+                              ${isAbsent ? `<span class="text-xs font-semibold text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1">Reason: ${escapeHtml(t.reason || 'Not provided')}</span>` : ''}
+                            </div>
+                            ${isAbsent && t.assignedClass ? `
+                              <div class="mt-1.5 text-xs font-semibold ${subTeacher ? 'text-indigo-700' : 'text-amber-700'}">
+                                ${subTeacher
+                                  ? 'Substitute Appointed for ' + escapeHtml(t.assignedClass) + ': <strong>' + escapeHtml(subTeacher.name) + '</strong>'
+                                  : 'No substitute appointed yet for ' + escapeHtml(t.assignedClass)}
+                              </div>
+                            ` : ''}
+                          </td>
+                          <td class="py-3.5 text-right whitespace-nowrap">
+                            ${isAbsent && t.assignedClass ? `
+                              <button data-action="open-appoint-modal" data-id="${t.id}"
+                                class="px-3 py-1.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                ${subTeacher ? 'Edit Substitute' : 'Edit (Appoint)'}
+                              </button>
+                            ` : `<span class="text-xs text-slate-400 font-medium">&mdash;</span>`}
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <!-- 2. Student Section -->
+            <section class="glass-card rounded-3xl p-5 sm:p-6 space-y-5">
+              <div>
+                <h2 class="text-lg font-extrabold text-slate-900">2. Student Section</h2>
+                <p class="text-xs text-slate-600">Total Student (Attendance) &amp; Total Class (Present) — Live Sync</p>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="bg-white/90 border border-slate-200 rounded-2xl p-4">
+                  <div class="text-xs font-bold uppercase text-slate-500">Total Student (Attendance)</div>
+                  <div class="text-2xl font-extrabold text-slate-900 mt-1">${presentStudents} / ${totalStudents} <span class="text-sm font-bold text-emerald-700">(${attendancePct}%)</span></div>
+                  <div class="text-xs text-slate-600 mt-1">Present: ${presentStudents} &middot; Absent: ${absentStudents}</div>
+                </div>
+                <div class="bg-white/90 border border-slate-200 rounded-2xl p-4">
+                  <div class="text-xs font-bold uppercase text-slate-500">Total Class (Present)</div>
+                  <div class="text-2xl font-extrabold text-indigo-700 mt-1">${classes.length} Classes</div>
+                  <div class="text-xs text-slate-600 mt-1">All classes active today</div>
+                </div>
+                <div class="bg-white/90 border border-slate-200 rounded-2xl p-4">
+                  <div class="text-xs font-bold uppercase text-slate-500">Fees Submitted</div>
+                  <div class="text-2xl font-extrabold text-emerald-700 mt-1">
+                    ${state.students.filter(function (s) { return s.feeSubmitted; }).length} / ${totalStudents}
+                  </div>
+                  <div class="text-xs text-slate-600 mt-1">Pending: ${state.students.filter(function (s) { return !s.feeSubmitted; }).length} students</div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                ${classBreakdown.map(function (c) {
+                  return `
+                    <div class="bg-white/90 border border-slate-200 rounded-2xl p-4 space-y-2">
+                      <div class="flex items-center justify-between">
+                        <span class="font-extrabold text-slate-900">${escapeHtml(c.className)}</span>
+                        <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">${c.present}/${c.total} Present</span>
+                      </div>
+                      <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                        <div class="h-full bg-indigo-600 rounded-full transition-all" style="width: ${c.pct}%"></div>
+                      </div>
+                      <div class="text-xs text-slate-600 font-medium">${c.pct}% attendance today</div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </section>
+          </main>
+        `;
+      }
+
+      function renderTeacherPanel() {
+        const currentTeacher = getTeacherById(state.selectedTeacherId);
+        syncSelectedTeacherClass(currentTeacher);
+        const accessibleClasses = getAccessibleClassesForTeacher(currentTeacher);
+        const isSelfPresent = currentTeacher.attendance === 'Present';
+        const isSelfAbsent = currentTeacher.attendance === 'Absent';
+
+        const tabs = [
+          { id: 'teacher-attendance', num: '1', label: 'Teacher Attendance' },
+          { id: 'student-attendance', num: '2', label: 'Student Attendance', locked: !isSelfPresent },
+          { id: 'fees-reminder', num: '3', label: 'Fees Reminder' },
+          { id: 'homework', num: '4', label: 'Home Work' },
+          { id: 'fees-submit', num: '5', label: 'Fees Submit' }
+        ];
+
+        const allClasses = getClasses();
+        const classStudents = state.students.filter(function (s) { return s.className === state.selectedTeacherClass; });
+
+        let bodyHtml = '';
+
+        if (state.teacherTab === 'teacher-attendance') {
+          let statusBadge = '<span class="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Not Marked Yet</span>';
+          if (isSelfPresent) statusBadge = '<span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Present (P)</span>';
+          if (isSelfAbsent) statusBadge = '<span class="px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800">Absent (A)</span>';
+
+          bodyHtml = `
+            <div class="glass-card rounded-3xl p-5 sm:p-6 space-y-5">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 class="text-lg font-extrabold text-slate-900">1. Apni Teacher Attendance Lagayein</h2>
+                  <p class="text-xs text-slate-600">Har teacher apni khud ki attendance mark karega. Absent hone par reason dena zaroori hai.</p>
+                </div>
+                ${statusBadge}
+              </div>
+
+              <div class="bg-white/90 border border-slate-200 rounded-2xl p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div class="text-base font-extrabold text-slate-900">${escapeHtml(currentTeacher.name)}</div>
+                    <div class="text-xs text-slate-600">${escapeHtml(currentTeacher.qualification)} ${currentTeacher.assignedClass ? '&middot; Class Teacher: <strong class="text-indigo-700">' + escapeHtml(currentTeacher.assignedClass) + '</strong>' : '&middot; Reserve / Subject Teacher'}</div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button data-action="mark-self-present"
+                      class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition ${isSelfPresent ? 'bg-emerald-700 text-white shadow-sm' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}">
+                      <i data-lucide="check-circle-2" class="w-4 h-4"></i> Mark Present (P)
+                    </button>
+                    <button data-action="open-self-absent-modal"
+                      class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition ${isSelfAbsent ? 'bg-rose-700 text-white shadow-sm' : 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'}">
+                      <i data-lucide="x-circle" class="w-4 h-4"></i> ${isSelfAbsent ? 'Edit Absent Reason' : 'Mark Absent (with Reason)'}
+                    </button>
+                  </div>
+                </div>
+
+                ${isSelfPresent ? `
+                  <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2">
+                    <div class="text-xs sm:text-sm font-semibold text-emerald-900">
+                      Aapki attendance <strong>Present</strong> mark ho gayi hai. Ab <strong>Student Attendance</strong> ka option open ho gaya hai.
+                    </div>
+                    <button data-action="set-teacher-tab" data-tab="student-attendance"
+                      class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-bold hover:bg-emerald-800 transition">
+                      Open Student Attendance &rarr;
+                    </button>
+                  </div>
+                ` : isSelfAbsent ? `
+                  <div class="bg-rose-50 border border-rose-200 rounded-xl p-3.5 space-y-1">
+                    <div class="text-xs sm:text-sm font-bold text-rose-900">Aapne khud ko Absent (A) mark kiya hai.</div>
+                    <div class="text-xs sm:text-sm text-rose-800"><strong>Reason:</strong> ${escapeHtml(currentTeacher.reason || 'Not provided')}</div>
+                    <div class="text-xs text-rose-700 pt-0.5">Ye status aur reason Principal Panel me show ho raha hai. Principal aapki class ke liye kisi dusre teacher ko appoint kar sakte hain.</div>
+                  </div>
+                ` : `
+                  <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs sm:text-sm font-semibold text-amber-900">
+                    Student Attendance tab tak locked rahega jab tak aap apni <strong>Present</strong> attendance mark nahi kar lete.
+                  </div>
+                `}
+              </div>
+
+              ${accessibleClasses.some(function (c) { return c.isSubstitute; }) ? `
+                <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 space-y-1.5">
+                  <div class="text-xs font-bold uppercase tracking-wide text-indigo-800 flex items-center gap-1.5">
+                    <i data-lucide="user-check" class="w-4 h-4"></i> Principal Appointed Substitute Class
+                  </div>
+                  ${accessibleClasses.filter(function (c) { return c.isSubstitute; }).map(function (c) {
+                    return `<div class="text-sm font-semibold text-indigo-950">Principal ne aapko <strong>${escapeHtml(c.className)}</strong> ke liye appoint kiya hai (${escapeHtml(c.coveringFor)} absent hain). Is class ka panel aapke liye open hai.</div>`;
+                  }).join('')}
+                </div>
+              ` : ''}
+            </div>
+          `;
+        } else if (state.teacherTab === 'student-attendance') {
+          if (!isSelfPresent) {
+            bodyHtml = `
+              <div class="glass-card rounded-3xl p-6 sm:p-8 text-center space-y-4">
+                <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center">
+                  <i data-lucide="lock" class="w-7 h-7"></i>
+                </div>
+                <div class="max-w-md mx-auto space-y-1.5">
+                  <h2 class="text-lg font-extrabold text-slate-900">Student Attendance Locked Hai</h2>
+                  <p class="text-sm text-slate-600">
+                    ${isSelfAbsent
+                      ? 'Aap aaj Absent mark hain (Reason: ' + escapeHtml(currentTeacher.reason) + '). Isliye aap Student Attendance nahi le sakte.'
+                      : 'Pehle <strong>1. Teacher Attendance</strong> me apni khud ki <strong>Present</strong> attendance lagayein, uske baad hi Student Attendance ka option khulega.'}
+                  </p>
+                </div>
+                <button data-action="set-teacher-tab" data-tab="teacher-attendance"
+                  class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold inline-flex items-center gap-2 shadow-sm transition">
+                  <i data-lucide="arrow-left" class="w-4 h-4"></i> Go to 1. Teacher Attendance
+                </button>
+              </div>
+            `;
+          } else if (accessibleClasses.length === 0) {
+            bodyHtml = `
+              <div class="glass-card rounded-3xl p-6 sm:p-8 text-center space-y-3">
+                <div class="w-12 h-12 mx-auto rounded-2xl bg-slate-100 text-slate-600 flex items-center justify-center">
+                  <i data-lucide="school" class="w-6 h-6"></i>
+                </div>
+                <h2 class="text-lg font-extrabold text-slate-900">Koi Class Assigned Nahi Hai</h2>
+                <p class="text-sm text-slate-600 max-w-md mx-auto">
+                  ${escapeHtml(currentTeacher.name)} ke paas abhi koi assigned class nahi hai. Jab kisi class ke teacher absent honge aur Principal aapko appoint karenge, to us class ka panel yahan apne aap open ho jayega.
+                </p>
+              </div>
+            `;
+          } else {
+            const activeClassMeta = accessibleClasses.find(function (c) { return c.className === state.selectedTeacherClass; }) || accessibleClasses[0];
+            bodyHtml = `
+              <div class="glass-card rounded-3xl p-5 sm:p-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <h2 class="text-lg font-extrabold text-slate-900">2. Student Attendance &rarr; If (A) Notify Parents</h2>
+                      ${activeClassMeta && activeClassMeta.isSubstitute ? `<span class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-xs font-bold">Appointed Substitute for ${escapeHtml(activeClassMeta.coveringFor)}</span>` : ''}
+                    </div>
+                    <p class="text-xs text-slate-600">Marking any student Absent (A) automatically sends an alert with Reason to Parents Panel.</p>
+                  </div>
+                  <select data-action="change-teacher-class" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-800">
+                    ${accessibleClasses.map(function (c) {
+                      const label = c.isSubstitute ? c.className + ' (Appointed Substitute)' : c.className;
+                      return `<option value="${escapeHtml(c.className)}" ${c.className === state.selectedTeacherClass ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+                    }).join('')}
+                  </select>
+                </div>
+
+                <div class="space-y-3">
+                  ${classStudents.map(function (s) {
+                    const isPresent = s.attendance === 'Present';
+                    return `
+                      <div class="bg-white/90 border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <div class="flex items-center gap-2">
+                            <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">Roll ${escapeHtml(s.roll)}</span>
+                            <span class="font-bold text-slate-900">${escapeHtml(s.name)}</span>
+                          </div>
+                          ${!isPresent ? `<div class="text-xs font-medium text-rose-700 mt-1">Absent Reason: ${escapeHtml(s.absentReason || 'Not present in class')} &middot; <span class="underline">Parent Notified</span></div>` : '<div class="text-xs text-emerald-700 mt-1 font-medium">Marked Present today</div>'}
+                        </div>
+                        <div class="flex items-center gap-2">
+                          <button data-action="set-student-attendance" data-id="${s.id}" data-status="Present"
+                            class="px-3.5 py-2 rounded-xl text-xs font-bold transition ${isPresent ? 'bg-emerald-700 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-emerald-50'}">
+                            Present (P)
+                          </button>
+                          <button data-action="open-absent-modal" data-id="${s.id}"
+                            class="px-3.5 py-2 rounded-xl text-xs font-bold transition ${!isPresent ? 'bg-rose-700 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-rose-50'}">
+                            Absent (A) &amp; Notify
+                          </button>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            `;
+          }
+        } else if (state.teacherTab === 'fees-reminder') {
+          const unpaidStudents = state.students.filter(function (s) { return !s.feeSubmitted; });
+          bodyHtml = `
+            <div class="glass-card rounded-3xl p-5 sm:p-6 space-y-5">
+              <div>
+                <h2 class="text-lg font-extrabold text-slate-900">3. Fees Reminder &rarr; Notify to Web/APP + Add on : Text</h2>
+                <p class="text-xs text-slate-600">Select pending student(s), add custom text, and send reminder directly to Parents Panel.</p>
+              </div>
+
+              <form id="fees-reminder-form" class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Select Student (Pending Fees: ${unpaidStudents.length})</label>
+                    <select name="target" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800">
+                      <option value="all-unpaid">All Pending Students (${unpaidStudents.length})</option>
+                      ${state.students.map(function (s) {
+                        return `<option value="${s.id}">${escapeHtml(s.name)} (${escapeHtml(s.className)}) — ${s.feeSubmitted ? 'Paid' : 'Pending Rs. ' + s.feeAmount}</option>`;
+                      }).join('')}
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Delivery Channel</label>
+                    <div class="px-3.5 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900 text-sm font-bold flex items-center gap-2">
+                      <i data-lucide="smartphone" class="w-4 h-4"></i> Notify to Web / APP
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Add on : Text (Optional custom note)</label>
+                  <textarea name="addonText" rows="3" placeholder="Example: Please submit November monthly fees before 5th at the school office."
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+                </div>
+
+                <button type="submit"
+                  class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold flex items-center gap-2 shadow-sm transition">
+                  <i data-lucide="bell-ring" class="w-4 h-4"></i> Send Fees Reminder (Web/APP)
+                </button>
+              </form>
+            </div>
+          `;
+        } else if (state.teacherTab === 'homework') {
+          const hwClassOptions = accessibleClasses.length
+            ? accessibleClasses.map(function (c) { return c.className; })
+            : allClasses;
+          bodyHtml = `
+            <div class="glass-card rounded-3xl p-5 sm:p-6 space-y-5">
+              <div>
+                <h2 class="text-lg font-extrabold text-slate-900">4. Home Work &rarr; Only Text</h2>
+                <p class="text-xs text-slate-600">Text-only homework posts directly to Student Panel (Work Section) and Parents Panel (Notification &rarr; Work).</p>
+              </div>
+
+              <form id="homework-form" class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Class</label>
+                    <select name="className" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold">
+                      ${hwClassOptions.map(function (c) {
+                        return `<option value="${escapeHtml(c)}" ${c === state.selectedTeacherClass ? 'selected' : ''}>${escapeHtml(c)}</option>`;
+                      }).join('')}
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Subject</label>
+                    <input name="subject" type="text" required placeholder="e.g., Mathematics, Science, English"
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold uppercase text-slate-600 mb-1.5">Home Work Text (Only Text)</label>
+                  <textarea name="text" rows="3" required placeholder="Write today's homework instructions..."
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+                </div>
+
+                <button type="submit"
+                  class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold flex items-center gap-2 shadow-sm transition">
+                  <i data-lucide="send" class="w-4 h-4"></i> Post Home Work
+                </button>
+              </form>
+
+              <div class="pt-4 border-t border-slate-200 space-y-2.5">
+                <div class="text-xs font-bold uppercase tracking-wide text-slate-500">Posted Home Work (${state.homeworks.length})</div>
+                ${state.homeworks.map(function (hw) {
+                  return `
+                    <div class="bg-white/90 border border-slate-200 rounded-2xl p-4 flex items-start justify-between gap-3">
+                      <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                          <span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-xs font-bold">${escapeHtml(hw.className)}</span>
+                          <span class="font-bold text-sm text-slate-900">${escapeHtml(hw.subject)}</span>
+                          <span class="text-xs text-slate-500">${escapeHtml(hw.createdAt)}</span>
+                        </div>
+                        <p class="text-sm text-slate-700 mt-1.5">${escapeHtml(hw.text)}</p>
+                      </div>
+                      <button data-action="delete-homework" data-id="${hw.id}" class="text-xs font-semibold text-rose-700 hover:underline flex-shrink-0">Delete</button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        } else if (state.teacherTab === 'fees-submit') {
+          const feeClassOptions = accessibleClasses.length
+            ? accessibleClasses.map(function (c) { return c.className; })
+            : allClasses;
+          const feeStudents = state.students.filter(function (s) { return s.className === state.selectedTeacherClass; });
+          bodyHtml = `
+            <div class="glass-card rounded-3xl p-5 sm:p-6 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 class="text-lg font-extrabold text-slate-900">5. Fees Submit &rarr; Edit or Toggle &rarr; Notify Parents</h2>
+                  <p class="text-xs text-slate-600">Switch ON or Edit fee submission. Submitting fees immediately notifies Parents.</p>
+                </div>
+                <select data-action="change-teacher-class" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-800">
+                  ${feeClassOptions.map(function (c) {
+                    return `<option value="${escapeHtml(c)}" ${c === state.selectedTeacherClass ? 'selected' : ''}>${escapeHtml(c)}</option>`;
+                  }).join('')}
+                </select>
+              </div>
+
+              <div class="space-y-3">
+                ${feeStudents.map(function (s) {
+                  return `
+                    <div class="bg-white/90 border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <div class="font-bold text-slate-900">${escapeHtml(s.name)} <span class="text-xs font-semibold text-slate-500">(Roll ${escapeHtml(s.roll)})</span></div>
+                        <div class="text-xs text-slate-600 mt-0.5">
+                          Amount: <strong class="text-slate-900">Rs. ${s.feeAmount}</strong> &middot; ${escapeHtml(s.feeMonth)} &middot;
+                          <span class="font-bold ${s.feeSubmitted ? 'text-emerald-700' : 'text-amber-700'}">${s.feeSubmitted ? 'Submitted (Parent Notified)' : 'Pending'}</span>
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-3">
+                        <button data-action="open-fee-edit-modal" data-id="${s.id}"
+                          class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                          <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Edit
+                        </button>
+                        <button data-action="toggle-fee-submit" data-id="${s.id}" role="switch" aria-checked="${s.feeSubmitted ? 'true' : 'false'}"
+                          aria-label="Toggle fee submitted for ${escapeHtml(s.name)}"
+                          class="switch-track ${s.feeSubmitted ? 'bg-emerald-600 switch-on' : 'bg-slate-300'}">
+                          <span class="switch-thumb"></span>
+                        </button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        }
+
+        return `
+          <main class="max-w-6xl mx-auto w-full px-4 py-6 space-y-5 flex-1">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">Teacher Panel</span>
+                <h1 class="text-2xl font-extrabold text-slate-900">Daily Attendance, Fees &amp; Home Work</h1>
+              </div>
+              <div class="flex items-center gap-2 bg-white/90 border border-slate-300 rounded-2xl px-3 py-2 shadow-sm">
+                <i data-lucide="user-circle-2" class="w-5 h-5 text-emerald-700"></i>
+                <label class="text-xs font-bold text-slate-600 whitespace-nowrap">Logged-in Teacher:</label>
+                <select data-action="change-logged-teacher" class="bg-transparent text-sm font-extrabold text-slate-900 focus:outline-none">
+                  ${state.teachers.map(function (t) {
+                    const clsTag = t.assignedClass ? ' (' + t.assignedClass + ')' : ' (Reserve)';
+                    return `<option value="${t.id}" ${t.id === currentTeacher.id ? 'selected' : ''}>${escapeHtml(t.name + clsTag)}</option>`;
+                  }).join('')}
+                </select>
+              </div>
+            </div>
+
+            ${renderHolidayBanner()}
+
+            <div class="flex flex-wrap gap-2">
+              ${tabs.map(function (tab) {
+                const active = state.teacherTab === tab.id;
+                return `
+                  <button data-action="set-teacher-tab" data-tab="${tab.id}"
+                    class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 ${active ? 'bg-emerald-700 text-white shadow-sm' : 'bg-white/85 text-slate-700 border border-slate-200 hover:bg-emerald-50'}">
+                    <span class="w-5 h-5 rounded-full text-[11px] flex items-center justify-center ${active ? 'bg-white/25 text-white' : 'bg-emerald-100 text-emerald-800'}">${tab.num}</span>
+                    <span>${tab.label}</span>
+                    ${tab.locked ? `<i data-lucide="lock" class="w-3.5 h-3.5 ${active ? 'text-amber-200' : 'text-amber-600'}"></i>` : ''}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            ${bodyHtml}
+          </main>
+        `;
+      }
+
+      function renderParentsPanel() {
+        const filtered = getParentNotificationsForFilter();
+        const catTabs = [
+          { id: 'all', label: 'All Notifications' },
+          { id: 'fees', label: 'Fees' },
+          { id: 'attendance', label: 'Attendance (Reason)' },
+          { id: 'work', label: 'Work' }
+        ];
+
+        return `
+          <main class="max-w-6xl mx-auto w-full px-4 py-6 space-y-5 flex-1">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-amber-700">Parents Panel</span>
+                <h1 class="text-2xl font-extrabold text-slate-900">1. Notification Section</h1>
+              </div>
+              <div class="flex items-center gap-2">
+                <label class="text-xs font-bold text-slate-600">Child:</label>
+                <select data-action="change-parent-student" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-800">
+                  <option value="all" ${state.selectedParentStudentId === 'all' ? 'selected' : ''}>All Students (Live Preview)</option>
+                  ${state.students.map(function (s) {
+                    return `<option value="${s.id}" ${s.id === state.selectedParentStudentId ? 'selected' : ''}>${escapeHtml(s.name)} (${escapeHtml(s.className)})</option>`;
+                  }).join('')}
+                </select>
+              </div>
+            </div>
+
+            ${renderHolidayBanner()}
+
+            <div class="flex flex-wrap gap-2">
+              ${catTabs.map(function (tab) {
+                const active = state.parentNotifTab === tab.id;
+                return `
+                  <button data-action="set-parent-tab" data-tab="${tab.id}"
+                    class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition ${active ? 'bg-amber-600 text-white shadow-sm' : 'bg-white/85 text-slate-700 border border-slate-200 hover:bg-amber-50'}">
+                    ${tab.label}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            <section class="space-y-3">
+              ${filtered.length === 0 ? `
+                <div class="glass-card rounded-3xl p-8 text-center">
+                  <div class="text-slate-500 font-semibold text-sm">No notifications in this section yet.</div>
+                  <div class="text-xs text-slate-400 mt-1">Try marking a student Absent, sending a Fees Reminder, or posting Home Work in the Teacher Panel.</div>
+                </div>
+              ` : filtered.map(function (n) {
+                const badgeStyles = {
+                  fees: 'bg-emerald-100 text-emerald-800',
+                  attendance: 'bg-rose-100 text-rose-800',
+                  work: 'bg-sky-100 text-sky-800'
+                };
+                const labelMap = { fees: 'Fees', attendance: 'Attendance', work: 'Work' };
+                return `
+                  <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${badgeStyles[n.category] || 'bg-slate-100 text-slate-700'}">${labelMap[n.category] || n.category}</span>
+                        <span class="font-extrabold text-slate-900 text-sm sm:text-base">${escapeHtml(n.title)}</span>
+                        <span class="text-xs font-semibold text-slate-500">&middot; ${escapeHtml(n.studentName)} (${escapeHtml(n.className)})</span>
+                      </div>
+                      <span class="text-xs font-medium text-slate-500">${escapeHtml(n.createdAt)}</span>
+                    </div>
+
+                    <p class="text-sm text-slate-700">${escapeHtml(n.message)}</p>
+
+                    ${n.addonText ? `
+                      <div class="bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-amber-900">
+                        <span class="font-bold">Add-on Text:</span> ${escapeHtml(n.addonText)}
+                      </div>
+                    ` : ''}
+
+                    ${n.category === 'attendance' ? `
+                      <div class="bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <div class="text-xs sm:text-sm text-rose-900">
+                          <span class="font-bold">Reason:</span> ${escapeHtml(n.reason || 'Not specified')}
+                        </div>
+                        <button data-action="open-parent-reason-modal" data-id="${n.id}"
+                          class="px-3 py-1 rounded-lg bg-white border border-rose-300 text-xs font-bold text-rose-800 hover:bg-rose-100 transition">
+                          Update Reason
+                        </button>
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </section>
+          </main>
+        `;
+      }
+
+      function renderStudentPanel() {
+        const student = state.students.find(function (s) { return s.id === state.selectedStudentId; }) || state.students[0];
+        const myHomeworks = state.homeworks.filter(function (hw) { return hw.className === student.className; });
+        const completedCount = myHomeworks.filter(function (hw) { return hw.completedBy.includes(student.id); }).length;
+
+        return `
+          <main class="max-w-6xl mx-auto w-full px-4 py-6 space-y-5 flex-1">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-sky-700">Student Panel</span>
+                <h1 class="text-2xl font-extrabold text-slate-900">${escapeHtml(student.name)} &middot; ${escapeHtml(student.className)}</h1>
+              </div>
+              <div class="flex items-center gap-2">
+                <label class="text-xs font-bold text-slate-600">Student:</label>
+                <select data-action="change-student-view" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-800">
+                  ${state.students.map(function (s) {
+                    return `<option value="${s.id}" ${s.id === student.id ? 'selected' : ''}>${escapeHtml(s.name)} (${escapeHtml(s.className)})</option>`;
+                  }).join('')}
+                </select>
+              </div>
+            </div>
+
+            ${renderHolidayBanner()}
+
+            <div class="flex gap-2">
+              <button data-action="set-student-tab" data-tab="dashboard"
+                class="px-4 py-2.5 rounded-xl text-sm font-bold transition ${state.studentTab === 'dashboard' ? 'bg-sky-700 text-white shadow-sm' : 'bg-white/85 text-slate-700 border border-slate-200 hover:bg-sky-50'}">
+                1. Dashboard
+              </button>
+              <button data-action="set-student-tab" data-tab="work"
+                class="px-4 py-2.5 rounded-xl text-sm font-bold transition flex items-center gap-2 ${state.studentTab === 'work' ? 'bg-sky-700 text-white shadow-sm' : 'bg-white/85 text-slate-700 border border-slate-200 hover:bg-sky-50'}">
+                2. Work Section
+                <span class="px-1.5 py-0.5 rounded-full text-xs ${state.studentTab === 'work' ? 'bg-white/25 text-white' : 'bg-sky-100 text-sky-800'}">${myHomeworks.length}</span>
+              </button>
+            </div>
+
+            ${state.studentTab === 'dashboard' ? `
+              <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="glass-card rounded-2xl p-5">
+                  <div class="text-xs font-bold uppercase text-slate-500">Today's Attendance</div>
+                  <div class="text-2xl font-extrabold mt-1.5 ${student.attendance === 'Present' ? 'text-emerald-700' : 'text-rose-700'}">
+                    ${student.attendance === 'Present' ? 'Present (P)' : 'Absent (A)'}
+                  </div>
+                  <div class="text-xs text-slate-600 mt-1">${student.attendance === 'Present' ? 'Great job attending today!' : 'Reason: ' + escapeHtml(student.absentReason || 'Marked absent by teacher')}</div>
+                </div>
+
+                <div class="glass-card rounded-2xl p-5">
+                  <div class="text-xs font-bold uppercase text-slate-500">Fees Status</div>
+                  <div class="text-2xl font-extrabold mt-1.5 ${student.feeSubmitted ? 'text-emerald-700' : 'text-amber-700'}">
+                    ${student.feeSubmitted ? 'Submitted' : 'Pending'}
+                  </div>
+                  <div class="text-xs text-slate-600 mt-1">Rs. ${student.feeAmount} &middot; ${escapeHtml(student.feeMonth)}</div>
+                </div>
+
+                <div class="glass-card rounded-2xl p-5">
+                  <div class="text-xs font-bold uppercase text-slate-500">Home Work Progress</div>
+                  <div class="text-2xl font-extrabold text-sky-700 mt-1.5">${completedCount} / ${myHomeworks.length} Done</div>
+                  <button data-action="set-student-tab" data-tab="work" class="text-xs font-bold text-sky-700 hover:underline mt-1">Go to Work Section &rarr;</button>
+                </div>
+              </section>
+            ` : `
+              <section class="glass-card rounded-3xl p-5 sm:p-6 space-y-4">
+                <div>
+                  <h2 class="text-lg font-extrabold text-slate-900">2. Work Section (${escapeHtml(student.className)})</h2>
+                  <p class="text-xs text-slate-600">Text-only Home Work assigned by your teacher</p>
+                </div>
+
+                ${myHomeworks.length === 0 ? `
+                  <div class="bg-white/80 rounded-2xl p-6 text-center text-sm text-slate-500 font-medium">
+                    No Home Work assigned for ${escapeHtml(student.className)} yet.
+                  </div>
+                ` : `
+                  <div class="space-y-3">
+                    ${myHomeworks.map(function (hw) {
+                      const done = hw.completedBy.includes(student.id);
+                      return `
+                        <div class="bg-white/90 border ${done ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200'} rounded-2xl p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                          <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                              <span class="px-2.5 py-0.5 rounded-md bg-sky-100 text-sky-800 text-xs font-bold">${escapeHtml(hw.subject)}</span>
+                              <span class="text-xs text-slate-500">${escapeHtml(hw.createdAt)}</span>
+                            </div>
+                            <p class="text-sm text-slate-800 mt-2 ${done ? 'line-through text-slate-500' : ''}">${escapeHtml(hw.text)}</p>
+                          </div>
+                          <button data-action="toggle-hw-done" data-id="${hw.id}"
+                            class="px-3.5 py-2 rounded-xl text-xs font-bold flex-shrink-0 transition ${done ? 'bg-emerald-700 text-white' : 'bg-sky-700 hover:bg-sky-800 text-white'}">
+                            ${done ? 'Completed' : 'Mark Done'}
+                          </button>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                `}
+              </section>
+            `}
+          </main>
+        `;
+      }
+
+      function render() {
+        const root = document.getElementById('app');
+        if (!root) return;
+        let content = '';
+        if (state.activePanel === 'principal') content = renderPrincipalPanel();
+        else if (state.activePanel === 'teacher') content = renderTeacherPanel();
+        else if (state.activePanel === 'parents') content = renderParentsPanel();
+        else if (state.activePanel === 'student') content = renderStudentPanel();
+        else content = renderHome();
+
+        root.innerHTML = renderHeader() + content;
+
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      function openModal(html) {
+        const modal = document.getElementById('modal-root');
+        if (!modal) return;
+        modal.innerHTML = `
+          <div class="glass-card bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl space-y-4">
+            ${html}
+          </div>
+        `;
+        modal.classList.remove('hidden');
+      }
+
+      function closeModal() {
+        const modal = document.getElementById('modal-root');
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.innerHTML = '';
+      }
+
+      document.addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) {
+          if (e.target.id === 'modal-root') closeModal();
+          return;
+        }
+        const action = btn.getAttribute('data-action');
+
+        if (action === 'nav-panel') {
+          state.activePanel = btn.getAttribute('data-panel');
+          saveState();
+          render();
+        } else if (action === 'close-modal') {
+          closeModal();
+        } else if (action === 'reset-demo') {
+          state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+          saveState();
+          render();
+          showToast('Demo data reset to default.', 'info');
+        } else if (action === 'fill-holiday-preset') {
+          const form = document.getElementById('holiday-form');
+          if (form) {
+            form.elements.title.value = btn.getAttribute('data-title') || '';
+            form.elements.message.value = btn.getAttribute('data-msg') || '';
+          }
+        } else if (action === 'delete-holiday') {
+          const id = btn.getAttribute('data-id');
+          state.holidays = state.holidays.filter(function (h) { return h.id !== id; });
+          saveState();
+          render();
+          showToast('Holiday notice removed.', 'info');
+        } else if (action === 'open-add-teacher-modal') {
+          const classes = getClasses();
+          openModal(`
+            <div class="flex items-center justify-between">
+              <h3 class="text-lg font-extrabold text-slate-900">Add New Teacher</h3>
+              <button data-action="close-modal" class="text-slate-500 hover:text-slate-800 text-sm font-bold">Close</button>
+            </div>
+            <form id="add-teacher-form" class="space-y-3">
+              <div>
+                <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Teacher Name</label>
+                <input name="name" type="text" required placeholder="e.g., Neha Verma"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Qualification</label>
+                <input name="qualification" type="text" required placeholder="e.g., M.Sc., B.Ed."
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Assigned Class (Optional)</label>
+                <select name="assignedClass" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium">
+                  <option value="">Reserve / Subject Teacher (No fixed class)</option>
+                  ${classes.map(function (c) { return `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`; }).join('')}
+                </select>
+              </div>
+              <div class="flex justify-end gap-2 pt-2">
+                <button type="button" data-action="close-modal" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">Cancel</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-700 text-white text-sm font-bold">Save Teacher</button>
+              </div>
+            </form>
+          `);
+        } else if (action === 'open-appoint-modal') {
+          const id = btn.getAttribute('data-id');
+          const absentTeacher = state.teachers.find(function (t) { return t.id === id; });
+          if (!absentTeacher) return;
+          const candidates = state.teachers.filter(function (t) { return t.id !== absentTeacher.id && t.attendance !== 'Absent'; });
+          openModal(`
+            <div class="flex items-center justify-between">
+              <h3 class="text-lg font-extrabold text-slate-900">Appoint Substitute Teacher</h3>
+              <button data-action="close-modal" class="text-slate-500 hover:text-slate-800 text-sm font-bold">Close</button>
+            </div>
+            <div class="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-900 space-y-1">
+              <div><strong>${escapeHtml(absentTeacher.name)}</strong> (${escapeHtml(absentTeacher.assignedClass)}) aaj Absent hain.</div>
+              <div><strong>Reason:</strong> ${escapeHtml(absentTeacher.reason || 'Not provided')}</div>
+            </div>
+            <form id="appoint-substitute-form" data-teacher-id="${absentTeacher.id}" class="space-y-3">
+              <div>
+                <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Select Substitute Teacher for ${escapeHtml(absentTeacher.assignedClass)}</label>
+                <select name="substituteId" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold">
+                  <option value="">-- Remove / No Substitute --</option>
+                  ${candidates.map(function (c) {
+                    const clsLabel = c.assignedClass ? ' (' + c.assignedClass + ')' : ' (Reserve)';
+                    return `<option value="${c.id}" ${c.id === absentTeacher.substituteTeacherId ? 'selected' : ''}>${escapeHtml(c.name + clsLabel)} — ${escapeHtml(c.attendance)}</option>`;
+                  }).join('')}
+                </select>
+                <p class="text-[11px] text-slate-500 mt-1.5">Appoint karne ke baad selected teacher ke Teacher Panel me <strong>${escapeHtml(absentTeacher.assignedClass)}</strong> open ho jayegi.</p>
+              </div>
+              <div class="flex justify-end gap-2 pt-2">
+                <button type="button" data-action="close-modal" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">Cancel</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-700 text-white text-sm font-bold">Save &amp; Appoint</button>
+              </div>
+            </form>
+          `);
+        } else if (action === 'set-teacher-tab') {
+          state.teacherTab = btn.getAttribute('data-tab');
+          saveState();
+          render();
+        } else if (action === 'mark-self-present') {
+          const teacher = getTeacherById(state.selectedTeacherId);
+          if (!teacher) return;
+          teacher.attendance = 'Present';
+          teacher.reason = '';
+          teacher.substituteTeacherId = '';
+          syncSelectedTeacherClass(teacher);
+          saveState();
+          render();
+          showToast(teacher.name + ' marked Present! Student Attendance unlocked.', 'success');
+        } else if (action === 'open-self-absent-modal') {
+          const teacher = getTeacherById(state.selectedTeacherId);
+          if (!teacher) return;
+          openModal(`
+            <div class="flex items-center justify-between">
+              <h3 class="text-lg font-extrabold text-slate-900">Mark Self Absent (Reason Required)</h3>
+              <button data-action="close-modal" class="text-slate-500 hover:text-slate-800 text-sm font-bold">Close</button>
+            </div>
+            <p class="text-xs text-slate-600">Teacher: <strong class="text-slate-900">${escapeHtml(teacher.name)}</strong> ${teacher.assignedClass ? '(' + escapeHtml(teacher.assignedClass) + ')' : ''}</p>
+            <form id="self-absent-form" data-teacher-id="${teacher.id}" class="space-y-3">
+              <div>
+                <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Absent Reason</label>
+                <input name="reason" type="text" required value="${escapeHtml(teacher.reason || '')}" placeholder="e.g., Medical leave, Urgent family work..."
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-rose-500" />
+              </div>
+              <div class="flex justify-end gap-2 pt-2">
+                <button type="button" data-action="close-modal" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">Cancel</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-rose-700 text-white text-sm font-bold">Submit Absent</button>
+              </div>
+            </form>
+          `);
+        } else if (action === 'set-student-attendance') {
+          const id = btn.getAttribute('data-id');
+          const status = btn.getAttribute('data-status');
+          const student = state.students.find(function (s) { return s.id === id; });
+          if (!student) return;
+          student.attendance = status;
+          if (status === 'Present') student.absentReason = '';
+          saveState();
+          render();
+          showToast(student.name + ' marked ' + status + '.', 'success');
+        } else if (action === 'open-absent-modal') {
+          const id = btn.getAttribute('data-id');
+          const student = state.students.find(function (s) { return s.id === id; });
+          if (!student) return;
+          openModal(`
+            <div class="flex items-center justify-between">
+              <h3 class="text-lg font-extrabold text-slate-900">Mark Absent &amp; Notify Parents</h3>
+              <button data-action="close-modal" class="text-slate-500 hover:text-slate-800 text-sm font-bold">Close</button>
+            </div>
+            <p class="text-xs text-slate-600">Student: <strong class="text-slate-900">${escapeHtml(student.name)} (${escapeHtml(student.className)})</strong></p>
+            <form id="mark-absent-form" data-student-id="${student.id}" class="space-y-3">
+              <div>
+                <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Reason for Absence</label>
+                <input name="reason" type="text" value="${escapeHtml(student.absentReason || 'Not present in morning roll call')}"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium" />
+              </div>
+              <div class="flex justify-end gap-2 pt-2">
+                <button type="button" data-action="close-modal" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">Cancel</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-rose-700 text-white text-sm font-bold">Mark Absent &amp; Notify</button>
+              </div>
+            </form>
+          `);
+        } else if (action === 'delete-homework') {
+          const id = btn.getAttribute('data-id');
+          state.homeworks = state.homeworks.filter(function (hw) { return hw.id !== id; });
+          saveState();
+          render();
+          showToast('Home Work deleted.', 'info');
+        } else if (action === 'toggle-fee-submit') {
+          const id = btn.getAttribute('data-id');
+          const student = state.students.find(function (s) { return s.id === id; });
+          if (!student) return;
+          student.feeSubmitted = !student.feeSubmitted;
+          if (student.feeSubmitted) {
+            state.parentNotifications.unshift({
+              id: 'pn-' + Date.now(),
+              category: 'fees',
+              studentId: student.id,
+              studentName: student.name,
+              className: student.className,
+              title: 'Fees Submitted Successfully',
+              message: 'Fee payment of Rs. ' + student.feeAmount + ' (' + student.feeMonth + ') has been received.',
+              channel: 'Web / App',
+              createdAt: 'Today, ' + nowLabel()
+            });
+            showToast('Fees submitted for ' + student.name + ' & Parents notified!', 'success');
+          } else {
+            showToast('Fees status changed to Pending for ' + student.name + '.', 'warning');
+          }
+          saveState();
+          render();
+        } else if (action === 'open-fee-edit-modal') {
+          const id = btn.getAttribute('data-id');
+          const student = state.students.find(function (s) { return s.id === id; });
+          if (!student) return;
+          openModal(`
+            <div class="flex items-center justify-between">
+              <h3 class="text-lg font-extrabold text-slate-900">Edit Fees Submit</h3>
+              <button data-action="close-modal" class="text-slate-500 hover:text-slate-800 text-sm font-bold">Close</button>
+            </div>
+            <p class="text-xs text-slate-600">Student: <strong class="text-slate-900">${escapeHtml(student.name)} (${escapeHtml(student.className)})</strong></p>
+            <form id="edit-fee-form" data-student-id="${student.id}" class="space-y-3">
+              <div>
+                <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Fee Amount (Rs.)</label>
+                <input name="amount" type="number" min="0" required value="${student.feeAmount}"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Month / Term</label>
+                <input name="month" type="text" required value="${escapeHtml(student.feeMonth)}"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium" />
+              </div>
+              <label class="flex items-center gap-2 text-sm font-semibold text-slate-800 pt-1">
+                <input name="submitted" type="checkbox" ${student.feeSubmitted ? 'checked' : ''} class="w-4 h-4 accent-emerald-600" />
+                Mark as Submitted (Notify Parents)
+              </label>
+              <div class="flex justify-end gap-2 pt-2">
+                <button type="button" data-action="close-modal" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">Cancel</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-700 text-white text-sm font-bold">Save Changes</button>
+              </div>
+            </form>
+          `);
+        } else if (action === 'set-parent-tab') {
+          state.parentNotifTab = btn.getAttribute('data-tab');
+          saveState();
+          render();
+        } else if (action === 'open-parent-reason-modal') {
+          const id = btn.getAttribute('data-id');
+          const notif = state.parentNotifications.find(function (n) { return n.id === id; });
+          if (!notif) return;
+          openModal(`
+            <div class="flex items-center justify-between">
+              <h3 class="text-lg font-extrabold text-slate-900">Update Absence Reason</h3>
+              <button data-action="close-modal" class="text-slate-500 hover:text-slate-800 text-sm font-bold">Close</button>
+            </div>
+            <form id="parent-reason-form" data-notif-id="${notif.id}" class="space-y-3">
+              <div>
+                <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Reason from Parent</label>
+                <input name="reason" type="text" required value="${escapeHtml(notif.reason || '')}" placeholder="e.g., Fever / Family function"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium" />
+              </div>
+              <div class="flex justify-end gap-2 pt-2">
+                <button type="button" data-action="close-modal" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">Cancel</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-amber-600 text-white text-sm font-bold">Save Reason</button>
+              </div>
+            </form>
+          `);
+        } else if (action === 'set-student-tab') {
+          state.studentTab = btn.getAttribute('data-tab');
+          saveState();
+          render();
+        } else if (action === 'toggle-hw-done') {
+          const id = btn.getAttribute('data-id');
+          const hw = state.homeworks.find(function (h) { return h.id === id; });
+          if (!hw) return;
+          const sid = state.selectedStudentId;
+          const idx = hw.completedBy.indexOf(sid);
+          if (idx >= 0) hw.completedBy.splice(idx, 1);
+          else hw.completedBy.push(sid);
+          saveState();
+          render();
+        }
+      });
+
+      document.addEventListener('change', function (e) {
+        const el = e.target.closest('[data-action]');
+        if (!el) return;
+        const action = el.getAttribute('data-action');
+        if (action === 'change-logged-teacher') {
+          state.selectedTeacherId = el.value;
+          const teacher = getTeacherById(state.selectedTeacherId);
+          syncSelectedTeacherClass(teacher);
+          saveState();
+          render();
+        } else if (action === 'change-teacher-class') {
+          state.selectedTeacherClass = el.value;
+          saveState();
+          render();
+        } else if (action === 'change-parent-student') {
+          state.selectedParentStudentId = el.value;
+          saveState();
+          render();
+        } else if (action === 'change-student-view') {
+          state.selectedStudentId = el.value;
+          saveState();
+          render();
+        }
+      });
+
+      document.addEventListener('submit', function (e) {
+        const form = e.target;
+        if (!form || !form.id) return;
+        e.preventDefault();
+
+        if (form.id === 'holiday-form') {
+          const title = form.elements.title.value.trim();
+          const date = form.elements.date.value;
+          const message = form.elements.message.value.trim();
+          if (!title || !message) return;
+          state.holidays.unshift({
+            id: 'hol-' + Date.now(),
+            title: title,
+            date: date,
+            message: message,
+            createdAt: 'Today, ' + nowLabel()
+          });
+          saveState();
+          render();
+          showToast('Holiday Notice sent to all panels!', 'success');
+        } else if (form.id === 'add-teacher-form') {
+          const name = form.elements.name.value.trim();
+          const qualification = form.elements.qualification.value.trim();
+          const assignedClass = form.elements.assignedClass ? form.elements.assignedClass.value : '';
+          if (!name || !qualification) return;
+          state.teachers.push({
+            id: 't-' + Date.now(),
+            name: name,
+            qualification: qualification,
+            assignedClass: assignedClass,
+            attendance: 'Not Marked',
+            reason: '',
+            substituteTeacherId: ''
+          });
+          closeModal();
+          saveState();
+          render();
+          showToast(name + ' added to Teacher Section.', 'success');
+        } else if (form.id === 'self-absent-form') {
+          const tid = form.getAttribute('data-teacher-id');
+          const reason = form.elements.reason.value.trim();
+          const teacher = state.teachers.find(function (t) { return t.id === tid; });
+          if (!teacher || !reason) return;
+          teacher.attendance = 'Absent';
+          teacher.reason = reason;
+          closeModal();
+          saveState();
+          render();
+          showToast(teacher.name + ' marked Absent (Reason synced to Principal Panel).', 'warning');
+        } else if (form.id === 'appoint-substitute-form') {
+          const tid = form.getAttribute('data-teacher-id');
+          const subId = form.elements.substituteId.value;
+          const absentTeacher = state.teachers.find(function (t) { return t.id === tid; });
+          if (!absentTeacher) return;
+          absentTeacher.substituteTeacherId = subId;
+          closeModal();
+          saveState();
+          render();
+          if (subId) {
+            const sub = state.teachers.find(function (t) { return t.id === subId; });
+            showToast((sub ? sub.name : 'Teacher') + ' appointed for ' + absentTeacher.assignedClass + '!', 'success');
+          } else {
+            showToast('Substitute removed for ' + absentTeacher.assignedClass + '.', 'info');
+          }
+        } else if (form.id === 'mark-absent-form') {
+          const sid = form.getAttribute('data-student-id');
+          const reason = form.elements.reason.value.trim() || 'Marked Absent';
+          const student = state.students.find(function (s) { return s.id === sid; });
+          if (!student) return;
+          student.attendance = 'Absent';
+          student.absentReason = reason;
+          state.parentNotifications.unshift({
+            id: 'pn-' + Date.now(),
+            category: 'attendance',
+            studentId: student.id,
+            studentName: student.name,
+            className: student.className,
+            title: 'Student Marked Absent (A)',
+            message: student.name + ' was marked Absent today.',
+            reason: reason,
+            channel: 'Web / App',
+            createdAt: 'Today, ' + nowLabel()
+          });
+          closeModal();
+          saveState();
+          render();
+          showToast(student.name + ' marked Absent & Parents notified!', 'warning');
+        } else if (form.id === 'fees-reminder-form') {
+          const target = form.elements.target.value;
+          const addonText = form.elements.addonText.value.trim();
+          const targets = target === 'all-unpaid'
+            ? state.students.filter(function (s) { return !s.feeSubmitted; })
+            : state.students.filter(function (s) { return s.id === target; });
+
+          if (!targets.length) {
+            showToast('No pending students found for reminder.', 'info');
+            return;
+          }
+
+          targets.forEach(function (s, idx) {
+            state.parentNotifications.unshift({
+              id: 'pn-' + Date.now() + '-' + idx,
+              category: 'fees',
+              studentId: s.id,
+              studentName: s.name,
+              className: s.className,
+              title: 'Fees Reminder (Web / APP)',
+              message: 'Monthly fee of Rs. ' + s.feeAmount + ' (' + s.feeMonth + ') is due.',
+              addonText: addonText,
+              channel: 'Web / App',
+              createdAt: 'Today, ' + nowLabel()
+            });
+          });
+          saveState();
+          render();
+          showToast('Fees Reminder sent to ' + targets.length + ' parent(s) via Web/APP!', 'success');
+        } else if (form.id === 'homework-form') {
+          const className = form.elements.className.value;
+          const subject = form.elements.subject.value.trim();
+          const text = form.elements.text.value.trim();
+          if (!subject || !text) return;
+          state.homeworks.unshift({
+            id: 'hw-' + Date.now(),
+            className: className,
+            subject: subject,
+            text: text,
+            createdAt: 'Today, ' + nowLabel(),
+            completedBy: []
+          });
+          state.parentNotifications.unshift({
+            id: 'pn-' + Date.now(),
+            category: 'work',
+            studentId: 'all-class',
+            studentName: className,
+            className: className,
+            title: 'New Home Work (' + subject + ')',
+            message: text,
+            channel: 'Web / App',
+            createdAt: 'Today, ' + nowLabel()
+          });
+          saveState();
+          render();
+          showToast('Text Home Work posted to Student & Parents panels!', 'success');
+        } else if (form.id === 'edit-fee-form') {
+          const sid = form.getAttribute('data-student-id');
+          const student = state.students.find(function (s) { return s.id === sid; });
+          if (!student) return;
+          const wasSubmitted = student.feeSubmitted;
+          student.feeAmount = Number(form.elements.amount.value) || 0;
+          student.feeMonth = form.elements.month.value.trim() || student.feeMonth;
+          student.feeSubmitted = Boolean(form.elements.submitted.checked);
+          if (student.feeSubmitted && !wasSubmitted) {
+            state.parentNotifications.unshift({
+              id: 'pn-' + Date.now(),
+              category: 'fees',
+              studentId: student.id,
+              studentName: student.name,
+              className: student.className,
+              title: 'Fees Submitted Successfully',
+              message: 'Fee payment of Rs. ' + student.feeAmount + ' (' + student.feeMonth + ') has been received.',
+              channel: 'Web / App',
+              createdAt: 'Today, ' + nowLabel()
+            });
+          }
+          closeModal();
+          saveState();
+          render();
+          showToast(student.feeSubmitted ? 'Fees saved & Parents notified!' : 'Fee details updated.', 'success');
+        } else if (form.id === 'parent-reason-form') {
+          const nid = form.getAttribute('data-notif-id');
+          const reason = form.elements.reason.value.trim();
+          const notif = state.parentNotifications.find(function (n) { return n.id === nid; });
+          if (!notif || !reason) return;
+          notif.reason = reason;
+          const student = state.students.find(function (s) { return s.id === notif.studentId; });
+          if (student) student.absentReason = reason;
+          closeModal();
+          saveState();
+          render();
+          showToast('Absence reason updated.', 'success');
+        }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
